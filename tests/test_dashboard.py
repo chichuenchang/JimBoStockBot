@@ -70,8 +70,9 @@ def test_js_edit_busts_cache_without_restart(db):
     def version():
         return re.search(r'core\.js\?v=(\d+)', c.get("/").text)[1]
     before, st = version(), core.stat()
+    newest = max((HERE / "static" / f"{s}.js").stat().st_mtime_ns for s in SCRIPTS)  # version = newest file
     try:
-        os.utime(core, ns=(st.st_atime_ns, st.st_mtime_ns + 10**10))
+        os.utime(core, ns=(st.st_atime_ns, newest + 10**10))
         assert version() != before
     finally:
         os.utime(core, ns=(st.st_atime_ns, st.st_mtime_ns))
