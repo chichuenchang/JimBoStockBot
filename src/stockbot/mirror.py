@@ -20,10 +20,10 @@ from urllib.parse import parse_qsl, quote, urlparse
 import httpx
 from dotenv import load_dotenv
 
-from stockbot import interval
+from stockbot import benchmark, interval
 from stockbot.dashboard.app import INTRADAY_SESSIONS, MIRROR_STATIC, SCRIPTS, create_app
 from stockbot.data.base import MarketData
-from stockbot.models import BENCHMARK, Bar, Session
+from stockbot.models import Bar, Session
 
 if TYPE_CHECKING:
     from stockbot.agent.cycle import AppContext
@@ -122,6 +122,7 @@ class Crawler:
                 return r
 
             arms = [a.name for a in cfg.arms if a.enabled]
+            benches = list(benchmark.accounts(cfg.settings))
             universe = list(cfg.settings.universe)
             for path in ("/", "/usage", *(f"/arm/{a}" for a in arms)):
                 await get(path)
@@ -142,7 +143,7 @@ class Crawler:
                 for tf in tfs if long_candles else [t for t in tfs if t in INTRADAY_SESSIONS]:
                     await get("/api/candles", f"symbol={s}&tf={tf}")
             for arm in arms:
-                await get("/api/equity", f"mode=usd&arms={quote(BENCHMARK + ',' + arm, safe='')}")  # arm.js pair
+                await get("/api/equity", f"mode=usd&arms={quote(','.join([*benches, arm]), safe='')}")  # arm.js lines
                 for part in ("positions", "trades", "conviction", "rejections"):
                     await get(f"/api/arm/{arm}/{part}")
                 for s in universe:  # the bot page's chart: overview's bars + these (mostly [], one blob on the socket)

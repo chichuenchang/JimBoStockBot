@@ -20,8 +20,8 @@ from stockbot import dashboard, interval
 from stockbot.clock import ReplayClock
 from stockbot.llm.budget import Budget
 from stockbot.mirror import Crawler, Entry, MemoData, Mirror, Pusher, key
-from stockbot.models import BENCHMARK, Bar
-from tests.snapshot import CFG
+from stockbot.models import BENCHMARK, BENCHMARK_SPY, Bar
+from tests.snapshot import CFG, SPY_CFG
 from tests.test_dashboard import T0, db  # noqa: F401  (fixture)
 
 
@@ -32,6 +32,13 @@ def app_ctx(db, data=None):
 
 def run_crawl(db, data=None, long_candles=True):
     return asyncio.run(Crawler(app_ctx(db, data), "/app/x")(T0, long_candles))
+
+
+def test_crawl_keys_spy(db):
+    """arm.js asks for every benchmark, then the bot: the mirror must hold that exact key."""
+    ctx = SimpleNamespace(db=db, cfg=SPY_CFG, budget=Budget(db, SPY_CFG, ReplayClock(T0 + timedelta(days=1))), data=None)
+    keys = set(asyncio.run(Crawler(ctx, "/app/x")(T0, False)))
+    assert key("/api/equity", f"mode=usd&arms={BENCHMARK},{BENCHMARK_SPY},kimi-improved") in keys
 
 
 def test_key_sorts_query():

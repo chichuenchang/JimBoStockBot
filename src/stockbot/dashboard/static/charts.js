@@ -40,9 +40,12 @@ function baseOptions(yFmt) {
     },
   };
 }
+// benchmarks share the neutral color: QQQ (first) dashed, any other (SPY) dotted
+const lineKind = (s) => (!isBench(s) ? "" : s === window.SERIES.find(isBench) ? "dash" : "dot");
+const DASH = { "": [], dash: [6, 4], dot: [2, 3] };
 const lineStyle = (s) => ({ key: s, label: nameOf(s), borderColor: colorOf(s), backgroundColor: colorOf(s), borderWidth: 2,
   pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2, pointHoverBorderColor: INK.surface,
-  borderDash: isBench(s) ? [6, 4] : [], order: isBench(s) ? 1 : 0, tension: 0, spanGaps: true });
+  borderDash: DASH[lineKind(s)], order: isBench(s) ? 1 : 0, tension: 0, spanGaps: true });
 // clock-time x axis within one day (epoch ms), a tick on whole New York hours
 function timeLinear(opts, from, to) {
   const HOUR = 36e5;
@@ -140,15 +143,15 @@ const sessionDatasets = (grid, data, series = window.SERIES) => series.filter((s
 const lastValue = (ds) => ds.data.findLast((p) => p.y !== null)?.y ?? null;
 
 // ---------- legends ----------
-// items: { key, name, color, dashed, value }. live: rows are buttons (hover dims the other lines, click hides one)
+// items: { key, name, color, line (lineKind), value }. live: rows are buttons (hover dims the other lines, click hides one)
 function drawLegend(id, items, { head = null, live = false } = {}) {
   const tag = live ? "button" : "span";
   setHtml(document.getElementById(id), (head ? `<div class="legendhead"><span>${head[0]}</span><span>${head[1]}</span></div>` : "")
     + items.map((it) => `<${tag} class="litem${hiddenSeries.has(it.key) && live ? " off" : ""}${hotSeries === it.key && live ? " hot" : ""}" data-key="${esc(it.key)}"`
-      + `${live ? ` aria-pressed="${!hiddenSeries.has(it.key)}"` : ""}><span class="key${it.dashed ? " dash" : ""}" style="--c:${it.color}"></span>`
+      + `${live ? ` aria-pressed="${!hiddenSeries.has(it.key)}"` : ""}><span class="key${it.line ? " " + it.line : ""}" style="--c:${it.color}"></span>`
       + `<span class="lname">${esc(it.name)}</span>${it.value === undefined ? "" : `<b>${it.value}</b>`}</${tag}>`).join(""));
 }
-const legendItem = (s, value) => ({ key: s, name: nameOf(s), color: colorOf(s), dashed: isBench(s), value });
+const legendItem = (s, value) => ({ key: s, name: nameOf(s), color: colorOf(s), line: lineKind(s), value });
 const hiddenSeries = new Set();
 let hotSeries = null;
 const SERIES_CHARTS = ["equity", "drawdown"];  // one legend drives both

@@ -14,7 +14,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from stockbot import charts, history, interval
+from stockbot import benchmark, charts, history, interval
 from stockbot import pause as pause_flags
 from stockbot.agent import chart_tool
 from stockbot.agent.cycle import REPLY_MARK
@@ -26,7 +26,7 @@ from stockbot.dashboard.glossary import BOARDS, COLUMN_GROUPS, LABELS, TIPS
 from stockbot.data.base import TF_DURATION, DataError, MarketData
 from stockbot.db import DB
 from stockbot.llm.budget import Budget
-from stockbot.models import BENCHMARK, Bar, Session
+from stockbot.models import Bar, Session
 
 HERE = Path(__file__).parent
 HOST = "127.0.0.1"
@@ -68,9 +68,11 @@ def create_app(db: DB, cfg: AppConfig, budget: Budget, data: MarketData | None =
     app.mount(static, StaticFiles(directory=HERE / "static"), name="static")
     tpl = Jinja2Templates(directory=HERE / "templates")
     arm_names = [a.name for a in cfg.arms if a.enabled]
-    series_order = arm_names + [BENCHMARK]
+    benches = list(benchmark.accounts(cfg.settings))
+    series_order = arm_names + benches
     names = {a.name: a.label or a.name for a in cfg.arms}
-    names[BENCHMARK] = f"{BENCHMARK.removeprefix('benchmark-')} buy & hold"  # says what it is; the id says nothing to a newcomer
+    for b in benches:
+        names[b] = f"{b.removeprefix('benchmark-')} buy & hold"  # says what it is; the id says nothing to a newcomer
     tpl.env.filters["arm_label"] = lambda arm: names.get(arm, arm)  # DB may hold arms no longer in config
 
     @app.middleware("http")

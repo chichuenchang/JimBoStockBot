@@ -1,5 +1,5 @@
 // StockBot dashboard. Colors follow the entity: arm i -> categorical slot i (fixed order);
-// the benchmark is a neutral dashed line, never a categorical slot.
+// benchmarks are neutral dashed/dotted lines (charts.js lineKind), never a categorical slot.
 "use strict";
 
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
