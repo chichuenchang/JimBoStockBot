@@ -3,7 +3,7 @@
 "use strict";
 
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const isBench = (s) => s.startsWith("benchmark");
+const isBench = (s) => s.startsWith("benchmark-");  // models.is_benchmark
 const ANALYST = "analyst";  // usage rows with no arm (queries.ANALYST)
 const gone = [];  // arms in the DB but not in config: slots after config arms, in first-seen order
 function colorOf(series) {
