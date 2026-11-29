@@ -6,7 +6,8 @@ from pathlib import Path
 from stockbot.data.recorded import write_bars, write_calendar, write_news
 from stockbot.models import Bar, NewsItem, Session
 
-BASE = {"TSLA": 450, "QQQ": 620, "NVDA": 180, "MSFT": 480, "AMZN": 230, "GOOGL": 320, "PLTR": 180}
+BASE = {"TSLA": 450, "QQQ": 620, "NVDA": 180, "MSFT": 480, "AMZN": 230, "GOOGL": 320, "PLTR": 180,
+        "SPY": 680}  # not in tests/config universe: read only by tests that add it (benchmark-SPY)
 
 
 def _walk(rng, symbol, start, step, n, price):

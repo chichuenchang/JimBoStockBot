@@ -1,4 +1,5 @@
 import json
+import os
 import random
 import re
 from datetime import UTC, datetime, timedelta
@@ -15,9 +16,9 @@ from stockbot.db import DB
 from stockbot.llm.budget import Budget
 from stockbot.llm.quota import Window
 from stockbot.metrics import sharpe
-from stockbot.models import BENCHMARK, Fill
+from stockbot.models import BENCHMARK, BENCHMARK_SPY, Fill
 from stockbot.pause import is_paused
-from tests.snapshot import CFG
+from tests.snapshot import CFG, SPY_CFG
 
 T0 = datetime(2026, 10, 20, 14, tzinfo=UTC)
 
@@ -60,6 +61,21 @@ def test_every_script_loaded(db):
     assert sorted(SCRIPTS) == sorted(p.stem for p in (HERE / "static").glob("*.js"))
     html = client(db).get("/").text
     assert re.findall(r'src="/static/(\w+)\.js\?v=\d+"', html) == list(SCRIPTS)
+
+
+def test_js_edit_busts_cache_without_restart(db):
+    """JS is edited on a running daemon; the mirror's one app lives as long: an old ?v= keeps phones on cached code."""
+    c, core = client(db), HERE / "static" / "core.js"
+
+    def version():
+        return re.search(r'core\.js\?v=(\d+)', c.get("/").text)[1]
+    before, st = version(), core.stat()
+    newest = max((HERE / "static" / f"{s}.js").stat().st_mtime_ns for s in SCRIPTS)  # version = newest file
+    try:
+        os.utime(core, ns=(st.st_atime_ns, newest + 10**10))
+        assert version() != before
+    finally:
+        os.utime(core, ns=(st.st_atime_ns, st.st_mtime_ns))
 
 
 def test_leaderboard_rows(db):
@@ -658,7 +674,7 @@ MIRROR_PAGES = ("/", "/usage", "/arm/kimi-improved")
 
 def mirror_client(db, root="/app/x"):
     clock = ReplayClock(T0 + timedelta(days=1))
-    return TestClient(create_app(db, CFG, Budget(db, CFG, clock), root=root, mirror=T0))
+    return TestClient(create_app(db, CFG, Budget(db, CFG, clock), root=root, mirror_clock=lambda: T0))
 
 
 def test_root_prefixes_every_link(db):
@@ -691,3 +707,41 @@ def test_mirror_hides_controls(db):
     arm = c.get("/arm/kimi-improved").text
     assert 'id="pausebtn"' not in arm and 'draggable="true"' not in arm and "data-mirror" in arm
     assert re.search(r'id="mirrorstamp"[^>]*>[^<]*as of 10:00 ET', arm)  # T0 14:00 UTC = 10:00 EDT
+
+
+# ---------- benchmark-SPY: second reference, QQQ stays the yardstick ----------
+def spy_db(db, ret=0.05):
+    db.ensure_account(BENCHMARK_SPY, 10000)
+    db.snapshot_equity(BENCHMARK_SPY, T0, 10000)
+    db.snapshot_equity(BENCHMARK_SPY, T0 + timedelta(days=1), 10000 * (1 + ret))
+    acct = db.load_account(BENCHMARK_SPY)
+    acct.cash = 10000 * (1 + ret)
+    db.save_account(acct)
+    return db
+
+
+def test_spy_reference_row(db):
+    rows = leaderboard(spy_db(db), SPY_CFG)
+    spy = row(rows, BENCHMARK_SPY)
+    assert spy["variant"] == "benchmark" and spy["return_pct"] == pytest.approx(5.0)
+    assert spy["vs_benchmark_pct"] is None and spy["alpha_pct"] is None and spy["beta"] is None
+    assert row(rows, "kimi-improved")["vs_benchmark_pct"] == pytest.approx(3.0)  # still vs QQQ
+
+
+def test_spy_series_and_label(db):
+    c = TestClient(create_app(spy_db(db), SPY_CFG, Budget(db, SPY_CFG, ReplayClock(T0 + timedelta(days=1)))))
+    html = c.get("/").text
+    assert json.dumps([BENCHMARK, BENCHMARK_SPY]).strip("[]") in html.split("window.SERIES = ")[1].split(";")[0]
+    assert "SPY buy &amp; hold" in html
+    head = html.split('id="headline"')[1].split('id="sec-arena"')[0]
+    qqq = head.split("Just holding QQQ")[1].split("Bots beating")[0]
+    assert "+2.00%" in qqq and "+5.00%" not in qqq  # yardstick is QQQ's row, not the first benchmark row
+    note = html.split('id="benchnote"')[1].split("</div>")[0]
+    assert "QQQ buy &amp; hold" in note and "SPY buy &amp; hold" in note
+    arm_series = c.get("/arm/kimi-improved").text.split("window.SERIES = ")[1].split(";")[0]
+    assert json.loads(arm_series)[-2:] == [BENCHMARK, BENCHMARK_SPY]  # arm.js draws every benchmark
+
+
+def test_spy_label_after_leaving_universe(db):
+    html = client(spy_db(db)).get("/").text  # CFG: no SPY in universe, account still in the DB
+    assert "SPY buy &amp; hold" in html.split('id="benchnote"')[1].split("</div>")[0]

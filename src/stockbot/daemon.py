@@ -6,9 +6,8 @@ import logging
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from stockbot import history, interval
+from stockbot import benchmark, history, interval
 from stockbot.agent.cycle import AppContext, run_cycle
-from stockbot.broker.sim import buy_price, floor3
 from stockbot.clock import ET, et_at, et_date, in_session, report_slots
 from stockbot.data.base import DataError
 from stockbot.llm import quota
@@ -49,7 +48,8 @@ class Daemon:
         for arm in ctx.cfg.arms:
             if arm.enabled:
                 ctx.db.ensure_account(arm.name, s.start_nav)
-        ctx.db.ensure_account(BENCHMARK, s.start_nav)
+        for account in benchmark.accounts(s):
+            ctx.db.ensure_account(account, s.start_nav)
 
     # helpers
     async def _guard(self, what: str, coro) -> bool:
@@ -93,18 +93,19 @@ class Daemon:
         self.sessions = await self.ctx.data.calendar(d - timedelta(days=7), d + timedelta(days=7))
         self._calendar_day = d
 
-    async def _benchmark(self, now: datetime, session: Session) -> None:
+    async def _benchmark(self, now: datetime, session: Session | None) -> None:
+        """Buy each reference account once. One added later (SPY) starts at QQQ's buy, replayed up to the monitor."""
         db = self.ctx.db
-        if db.kv_get("benchmark_bought") or now < session.open_utc:
-            return
-        sym = self.ctx.cfg.settings.benchmark_symbol
-        price = (await self.ctx.data.latest_prices([sym])).get(sym) or self.ctx.broker.last_close(sym)
-        if not price:
-            return
-        cash = db.load_account(BENCHMARK).cash
-        qty = floor3(cash / buy_price(price, 2 * self.ctx.cfg.settings.slippage_bps))  # 2x: cash cushion vs open gap
-        self.ctx.broker.submit_market(BENCHMARK, sym, "buy", qty, None, "entry", now)
-        db.kv_set("benchmark_bought", now.isoformat())
+        for account, sym in benchmark.accounts(self.ctx.cfg.settings).items():
+            if db.kv_get(benchmark.bought_key(account)):
+                continue
+            if account == BENCHMARK:
+                if session is not None and now >= session.open_utc:
+                    await benchmark.buy(self.ctx, account, sym, now)
+            elif start := db.kv_get(benchmark.bought_key(BENCHMARK)):  # others wait for QQQ: one start for all
+                end = db.kv_get("last_bar_ts")
+                await benchmark.backfill(self.ctx, account, sym, datetime.fromisoformat(start),
+                                         datetime.fromisoformat(end) if end else now)
 
     async def _monitor(self, now: datetime, session: Session | None):
         db = self.ctx.db
@@ -219,8 +220,7 @@ class Daemon:
         is_open = bool(session and in_session(now, session))
         db.kv_set("market_open", "1" if is_open else "0")
         self._log_market(now, is_open, session)
-        if session is not None:
-            await self._guard("benchmark", self._benchmark(now, session))
+        await self._guard("benchmark", self._benchmark(now, session))  # backfill runs any day; a buy waits for a session
         tick, replayed = None, False
         try:
             tick, replayed = await self._monitor(now, session)

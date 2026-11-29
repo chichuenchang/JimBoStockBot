@@ -11,6 +11,7 @@ import uvicorn
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
 
+from stockbot import benchmark
 from stockbot.agent.cycle import REPLY_MARK
 from stockbot.clock import RealClock, et_at, et_date
 from stockbot.dashboard.app import create_app
@@ -18,8 +19,8 @@ from stockbot.dashboard.glossary import TIPS
 from stockbot.data.base import TF_DURATION
 from stockbot.db import DB
 from stockbot.llm.budget import Budget
-from stockbot.models import BENCHMARK, Bar, ExitPlan, Fill, Position, Session
-from tests.snapshot import CFG
+from stockbot.models import BENCHMARK, BENCHMARK_SPY, Bar, ExitPlan, Fill, Position, Session
+from tests.snapshot import CFG, SPY_CFG
 
 ARM = "deepseek-baseline"
 
@@ -48,10 +49,10 @@ class FakeData:
 class Dashboard:
     """Live server on a seeded DB. Now-relative buys pick the timeframe: windows are app.py INTRADAY_SESSIONS."""
 
-    def __init__(self, tmp_path):
+    def __init__(self, tmp_path, cfg=CFG):
         self.db = db = DB.open(tmp_path / "t.db")
         self.now = datetime.now(UTC)
-        for a in (ARM, "kimi-improved", BENCHMARK):
+        for a in (ARM, "kimi-improved", *benchmark.accounts(cfg.settings)):
             db.ensure_account(a, 10000)
             db.snapshot_equity(a, self.now - timedelta(days=1), 10000)
         self.closed("MSFT", timedelta(days=10))
@@ -65,7 +66,7 @@ class Dashboard:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         self.url = f"http://127.0.0.1:{port}"
-        app = create_app(db, CFG, Budget(db, CFG, RealClock()), FakeData())
+        app = create_app(db, cfg, Budget(db, cfg, RealClock()), FakeData())
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", timeout_graceful_shutdown=1))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
         self.thread.start()
@@ -776,3 +777,20 @@ def test_trades_only_reaches_back_to_the_decision_behind_a_fill(dash, page_at):
     page.click('button[data-dfilter="acted"]')
     page.wait_for_function("document.querySelectorAll('#decisions details').length === 1")
     assert page.locator("#decisions summary .sig").inner_text() == "BUY MSFT"
+
+
+def test_bot_chart_draws_both_benchmarks(browser, tmp_path, pytestconfig):
+    """SPY line beside QQQ's on the bot page, told apart by name and dash."""
+    d = Dashboard(tmp_path, SPY_CFG)
+    try:
+        page = open_page(browser, pytestconfig.cache.mkdir("cdn"), f"{d.url}/arm/{ARM}")
+        page.wait_for_function("document.querySelectorAll('#armlegend .litem').length === 3")
+        names = page.locator("#armlegend .litem").all_inner_texts()
+        assert any("SPY buy & hold" in n for n in names) and any("QQQ buy & hold" in n for n in names)
+        dashes = page.evaluate("charts.armequity.data.datasets.map((ds) => [ds.key, ds.borderDash.join(',')])")
+        by = dict(dashes)
+        assert by[BENCHMARK] != by[BENCHMARK_SPY] and by[BENCHMARK_SPY]
+        assert not page.errors
+        page.context.close()
+    finally:
+        d.stop()
