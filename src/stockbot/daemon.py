@@ -99,13 +99,13 @@ class Daemon:
         for account, sym in benchmark.accounts(self.ctx.cfg.settings).items():
             if db.kv_get(benchmark.bought_key(account)):
                 continue
-            start = db.kv_get(benchmark.bought_key(BENCHMARK))
-            if account != BENCHMARK and start:
+            if account == BENCHMARK:
+                if session is not None and now >= session.open_utc:
+                    await benchmark.buy(self.ctx, account, sym, now)
+            elif start := db.kv_get(benchmark.bought_key(BENCHMARK)):  # others wait for QQQ: one start for all
                 end = db.kv_get("last_bar_ts")
                 await benchmark.backfill(self.ctx, account, sym, datetime.fromisoformat(start),
                                          datetime.fromisoformat(end) if end else now)
-            elif account == BENCHMARK and session is not None and now >= session.open_utc:  # others wait for QQQ: one start for all
-                await benchmark.buy(self.ctx, account, sym, now)
 
     async def _monitor(self, now: datetime, session: Session | None):
         db = self.ctx.db

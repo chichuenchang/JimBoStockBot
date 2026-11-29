@@ -11,8 +11,11 @@ BENCHMARK = "benchmark-QQQ"  # account of the buy-and-hold benchmark arm: the ya
 BENCHMARK_SPY = "benchmark-SPY"  # second reference line, only while SPY is in the universe (stockbot.benchmark)
 
 
+BENCH_PREFIX = "benchmark-"  # core.js isBench
+
+
 def is_benchmark(account: str) -> bool:
-    return account.startswith("benchmark-")
+    return account.startswith(BENCH_PREFIX)
 
 
 @dataclass(frozen=True)

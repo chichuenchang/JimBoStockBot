@@ -7,7 +7,7 @@ from stockbot.agent.cycle import AppContext
 from stockbot.broker.sim import buy_price, floor3
 from stockbot.clock import et_date, in_session
 from stockbot.config import Settings
-from stockbot.models import BENCHMARK, BENCHMARK_SPY
+from stockbot.models import BENCH_PREFIX, BENCHMARK, BENCHMARK_SPY
 from stockbot.monitor import MINUTE
 
 
@@ -20,7 +20,7 @@ def accounts(settings: Settings) -> dict[str, str]:
 
 
 def label(account: str) -> str:
-    return f"{account.removeprefix('benchmark-')} buy & hold"  # says what it is; the id says nothing to a newcomer
+    return f"{account.removeprefix(BENCH_PREFIX)} buy & hold"  # says what it is; the id says nothing to a newcomer
 
 
 def bought_key(account: str) -> str:
