@@ -8,7 +8,7 @@
 <h1 class="pagetitle">Bot Arena <span class="muted">paper money · click a bot for its trades</span></h1>
 
 {% set bots = rows | rejectattr("variant", "equalto", "benchmark") | list %}
-{% set bench = rows | selectattr("variant", "equalto", "benchmark") | first %}
+{% set bench = rows | selectattr("arm", "equalto", bench_id) | first %}
 <div class="headline" id="headline">
   {% if bots %}
   {% set lead = bots | sort(attribute="return_pct", reverse=true) | first %}
@@ -53,7 +53,7 @@
       {% else %}<p class="empty">No bot has an account yet. The daemon opens them the first time it runs.</p>
       {% endfor %}
     </div>
-    <div class="muted small" id="benchnote">{% for r in rows if r.variant == "benchmark" %}Reference: buy QQQ once and hold {{ cell("return_pct", r.return_pct) }}, value ${{ cell("nav", r.nav) }}{% endfor %}</div>
+    <div class="muted small" id="benchnote">{% for r in rows if r.variant == "benchmark" %}{{ "Reference, bought once and held: " if loop.first else " · " }}{{ r.arm | arm_label }} {{ cell("return_pct", r.return_pct) }}, value ${{ cell("nav", r.nav) }}{% endfor %}</div>
   </section>
   <section class="panel">
     <div class="panelhead"><b>Top gainer</b>

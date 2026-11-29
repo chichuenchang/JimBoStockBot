@@ -14,7 +14,7 @@ from stockbot.db import DB, iso, parse_ts
 from stockbot.llm.budget import level
 from stockbot.metrics import (aligned_daily_returns, alpha_beta, conviction_buckets, daily_closes, daily_returns,
                               max_drawdown, sharpe, sharpe_ci, trade_stats, with_start)
-from stockbot.models import BENCHMARK
+from stockbot.models import BENCHMARK, is_benchmark
 
 LEADERBOARD_KEYS = ["arm", "model", "variant", "nav", "return_pct", "vs_benchmark_pct", "pnl", "costs",
                     "llm_spend", "net_after_llm", "win_rate", "avg_win", "avg_loss", "profit_factor",
@@ -61,14 +61,14 @@ def leaderboard(db: DB, cfg: AppConfig, only: str | None = None) -> list[dict]:
         spend = db.spent_by_arm(account)
         ret = (nav / start - 1) * 100
         daily = daily_returns(series)
-        alpha, beta = (None, None) if account == BENCHMARK else \
+        alpha, beta = (None, None) if is_benchmark(account) else \
             alpha_beta(*aligned_daily_returns(daily_closes(series), bench_closes))
         rows.append(dict(zip(LEADERBOARD_KEYS, [
             account,
             (arm.model or "-") if arm else "-",
             arm.variant if arm else "benchmark",
             nav, ret,
-            None if bench_ret is None or account == BENCHMARK else ret - bench_ret,
+            None if bench_ret is None or is_benchmark(account) else ret - bench_ret,  # vs QQQ only
             pnl, _costs(db, account, cfg), spend, pnl - spend,
             None if stats.win_rate is None else stats.win_rate * 100,
             stats.avg_win, stats.avg_loss, stats.profit_factor, stats.expectancy, stats.pnl_ex_best,

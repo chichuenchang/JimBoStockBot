@@ -7,7 +7,15 @@ from typing import Literal
 
 Side = Literal["buy", "sell"]
 FillReason = Literal["entry", "add", "close", "stop", "target"]
-BENCHMARK = "benchmark-QQQ"  # account of the buy-and-hold benchmark arm
+BENCHMARK = "benchmark-QQQ"  # account of the buy-and-hold benchmark arm: the yardstick (vs, alpha, beta)
+BENCHMARK_SPY = "benchmark-SPY"  # second reference line, only while SPY is in the universe (stockbot.benchmark)
+
+
+BENCH_PREFIX = "benchmark-"  # core.js isBench
+
+
+def is_benchmark(account: str) -> bool:
+    return account.startswith(BENCH_PREFIX)
 
 
 @dataclass(frozen=True)

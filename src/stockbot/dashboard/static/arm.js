@@ -150,12 +150,12 @@ async function openDecision(el) {
   full.innerHTML = `<h2>Reply <span class="muted">what the model answered, every reply in order</span></h2>${md(replies.map(replyMd).join("\n\n---\n\n"), d.raw)}`
     + `<h2>Prompt <span class="muted">everything it was shown</span></h2>${pics.join("")}${md(d.prompt)}`;
 }
-// this bot's account against just holding the benchmark
+// this bot's account against just holding each benchmark (QQQ, SPY)
 async function loadArmEquity() {
-  const bench = window.SERIES.find(isBench), pair = [bench, window.ARM].filter(Boolean);
-  const eq = await get(`/api/equity?mode=usd&arms=${encodeURIComponent(pair.join(","))}`);  // only the pair
+  const shown = [...window.SERIES.filter(isBench), window.ARM];  // mirror.py crawls this exact list
+  const eq = await get(`/api/equity?mode=usd&arms=${encodeURIComponent(shown.join(","))}`);  // only these lines
   const grid = sessionGrid(eq);
-  const lines = sessionDatasets(grid, eq, pair);
+  const lines = sessionDatasets(grid, eq, shown);
   if (chartEmpty("armequity", !lines.length)) return;
   draw("armequity", "line", { datasets: lines }, sessionOptions(grid, dollars));
   drawLegend("armlegend", lines.map((ds) => legendItem(ds.key, dollars(lastValue(ds)))).reverse());
