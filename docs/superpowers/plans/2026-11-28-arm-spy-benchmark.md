@@ -1,7 +1,5 @@
 # SPY Benchmark Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** `benchmark-SPY` buy-and-hold account, backfilled from QQQ buy, drawn on bot page + main page.
 
 **Architecture:** New `src/stockbot/benchmark.py` owns benchmark list, buy, backfill. Daemon `_benchmark` delegates to it. Dashboard treats every `benchmark-*` account as reference; QQQ stays the yardstick.
@@ -16,7 +14,6 @@
 - QQQ kv key stays `benchmark_bought`; SPY key `benchmark_bought:benchmark-SPY`.
 - Backfill never calls `broker.on_bar`; never writes `last_close:SPY`.
 - `vs_benchmark_pct`, alpha, beta, regime gate, "Bots beating QQQ": QQQ only. Benchmark rows get `None` for vs/alpha/beta.
-- No commits (user rule). Leave uncommitted.
 
 ## Review Focus
 

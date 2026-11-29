@@ -17,7 +17,7 @@ Bot page "Account value" chart: bot vs QQQ buy & hold only. Want SPY buy & hold 
 - Main page (my call, account shows there anyway): SPY row in leaderboard + line in charts as second reference. Fix `index.html` headline/benchnote picking first `benchmark` row (wording says QQQ).
 - Unchanged: `vs QQQ`, alpha/beta, regime gate, "Bots beating QQQ", reflect lessons. All stay QQQ.
 
-## Left to builder
+## Builder calls
 
-- SPY line start before fill (2026-10-23 13:31 to 14:48): flat `start_nav` or none.
-- Dash pattern, label `SPY buy & hold`.
+- No SPY line before fill (2026-10-23 13:31 to 14:48), not flat `start_nav`: flat line claims a holding never had.
+- SPY leaves universe: account stays in DB, keeps label, value freezes at last close. Same as retired arm; not cleaned up.
