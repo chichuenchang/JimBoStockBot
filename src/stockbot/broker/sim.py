@@ -85,7 +85,7 @@ class SimBroker:
                 continue
             # account, fill and order status commit together: a crash can never refill an order
             with self.db.transaction():
-                f = self._fill_order(o, bar, replayed)
+                f = self.fill_order(o, bar, replayed)
             if f:
                 fills.append(f)
         for account in self.db.holders(bar.symbol):
@@ -98,7 +98,8 @@ class SimBroker:
         self.db.kv_set(f"last_close:{bar.symbol}", repr(bar.close))
         return fills
 
-    def _fill_order(self, o: dict, bar: Bar, replayed: bool) -> Fill | None:
+    def fill_order(self, o: dict, bar: Bar, replayed: bool) -> Fill | None:
+        """One order on one bar. No transaction, no last_close: on_bar does both (benchmark.backfill must not)."""
         st = self.db.load_account(o["account"])
         sym = o["symbol"]
         pos = st.positions.get(sym)
