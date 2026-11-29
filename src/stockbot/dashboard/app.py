@@ -26,7 +26,7 @@ from stockbot.dashboard.glossary import BOARDS, COLUMN_GROUPS, LABELS, TIPS
 from stockbot.data.base import TF_DURATION, DataError, MarketData
 from stockbot.db import DB
 from stockbot.llm.budget import Budget
-from stockbot.models import BENCHMARK, Bar, Session
+from stockbot.models import BENCHMARK, Bar, Session, is_benchmark
 
 HERE = Path(__file__).parent
 HOST = "127.0.0.1"
@@ -71,9 +71,9 @@ def create_app(db: DB, cfg: AppConfig, budget: Budget, data: MarketData | None =
     benches = list(benchmark.accounts(cfg.settings))
     series_order = arm_names + benches
     names = {a.name: a.label or a.name for a in cfg.arms}
-    for b in benches:
-        names[b] = f"{b.removeprefix('benchmark-')} buy & hold"  # says what it is; the id says nothing to a newcomer
-    tpl.env.filters["arm_label"] = lambda arm: names.get(arm, arm)  # DB may hold arms no longer in config
+    names |= {b: benchmark.label(b) for b in benches}
+    # DB may hold arms no longer in config, and benchmark-SPY after SPY leaves the universe
+    tpl.env.filters["arm_label"] = lambda arm: names.get(arm) or (benchmark.label(arm) if is_benchmark(arm) else arm)
 
     @app.middleware("http")
     async def same_origin_writes(request: Request, call_next):

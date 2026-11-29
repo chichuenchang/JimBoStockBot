@@ -19,6 +19,10 @@ def accounts(settings: Settings) -> dict[str, str]:
     return out
 
 
+def label(account: str) -> str:
+    return f"{account.removeprefix('benchmark-')} buy & hold"  # says what it is; the id says nothing to a newcomer
+
+
 def bought_key(account: str) -> str:
     return "benchmark_bought" if account == BENCHMARK else f"benchmark_bought:{account}"  # QQQ key predates SPY
 

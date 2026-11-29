@@ -740,3 +740,8 @@ def test_spy_series_and_label(db):
     assert "QQQ buy &amp; hold" in note and "SPY buy &amp; hold" in note
     arm_series = c.get("/arm/kimi-improved").text.split("window.SERIES = ")[1].split(";")[0]
     assert json.loads(arm_series)[-2:] == [BENCHMARK, BENCHMARK_SPY]  # arm.js draws every benchmark
+
+
+def test_spy_label_after_leaving_universe(db):
+    html = client(spy_db(db)).get("/").text  # CFG: no SPY in universe, account still in the DB
+    assert "SPY buy &amp; hold" in html.split('id="benchnote"')[1].split("</div>")[0]
