@@ -16,21 +16,23 @@ from stockbot.history import FEED_DOWN_AFTER
 from stockbot.llm.budget import Budget
 from stockbot.llm.fake import FakeLLM
 from stockbot.llm.quota import Window
-from stockbot.models import BENCHMARK
+from stockbot.models import BENCHMARK, BENCHMARK_SPY
 from stockbot.pause import ALL, flagged
-from tests.snapshot import CFG, cli
+from tests.snapshot import CFG, SPY_CFG, cli
 from tests.synth import make_day
 
 DAY = date(2026, 10, 20)
 
 
-def build(tmp_path, data=None):
+
+
+def build(tmp_path, data=None, cfg=CFG):
     d = tmp_path / "rec"
     session = make_day(d, DAY)
     clock = ReplayClock(session.open_utc - timedelta(minutes=30))
     db = DB.open(tmp_path / "t.db")
     llm = FakeLLM(fake_trader(seed=3))
-    ctx = AppContext(CFG, db, data or RecordedData(d, clock), SimBroker(db, 5, 0), Budget(db, CFG, clock),
+    ctx = AppContext(cfg, db, data or RecordedData(d, clock), SimBroker(db, 5, 0), Budget(db, cfg, clock),
                      {"kimi-k3": llm, "deepseek-v4.1-flash": llm}, clock)
     return Daemon(ctx, serve_dashboard=False), session, clock, llm
 
@@ -59,6 +61,64 @@ async def test_benchmark_buys_at_open(tmp_path):
     await run_day(daemon, session, clock, until=session.open_utc + timedelta(minutes=5))
     st = daemon.ctx.db.load_account(BENCHMARK)
     assert "QQQ" in st.positions and st.cash < 1
+
+
+async def test_both_benchmarks_buy_at_open(tmp_path):
+    daemon, session, clock, _ = build(tmp_path, cfg=SPY_CFG)
+    await run_day(daemon, session, clock, until=session.open_utc + timedelta(minutes=5))
+    db = daemon.ctx.db
+    for account, sym in ((BENCHMARK, "QQQ"), (BENCHMARK_SPY, "SPY")):
+        st = db.load_account(account)
+        assert sym in st.positions and st.cash < 100, account  # sized on the order's price, filled on next open
+    assert db._q("SELECT replayed FROM fills WHERE account=?", BENCHMARK_SPY)[0]["replayed"] == 0
+
+
+async def test_spy_backfill_from_qqq_buy(tmp_path):
+    """DB from before SPY: QQQ bought at open, minutes run. SPY joins as if bought with QQQ."""
+    daemon, session, clock, _ = build(tmp_path)
+    restart = session.open_utc + timedelta(minutes=60)
+    await run_day(daemon, session, clock, until=restart)
+    db = daemon.ctx.db
+    assert BENCHMARK_SPY not in db.accounts()
+    bought = datetime.fromisoformat(db.kv_get("benchmark_bought"))
+    daemon.ctx.cfg = SPY_CFG
+    again = Daemon(daemon.ctx, serve_dashboard=False)
+    t = restart + timedelta(minutes=1)
+    clock.set(t)
+    await again.step(t)
+    [f] = db._q("SELECT * FROM fills WHERE account=?", BENCHMARK_SPY)
+    assert f["replayed"] == 1
+    assert datetime.fromisoformat(f["ts"]) == datetime.fromisoformat(db._q(
+        "SELECT ts FROM fills WHERE account=?", BENCHMARK)[0]["ts"])  # same bar as QQQ: first after the order
+    snaps = [ts for ts, _ in db.equity_series(BENCHMARK_SPY)]
+    assert snaps[0] <= bought + timedelta(minutes=2) and snaps[-1] >= restart
+    assert db.kv_get("benchmark_bought:benchmark-SPY") == bought.isoformat()
+
+
+async def test_spy_backfill_on_day_without_session(tmp_path):
+    """Restart on a weekend: SPY line fills in now, not at Monday's open."""
+    daemon, session, clock, _ = build(tmp_path)
+    await run_day(daemon, session, clock)
+    daemon.ctx.cfg = SPY_CFG
+    again = Daemon(daemon.ctx, serve_dashboard=False)
+    t = session.close_utc + timedelta(days=1)
+    clock.set(t)
+    await again.step(t)
+    assert again._today(t) is None
+    assert daemon.ctx.db.equity_series(BENCHMARK_SPY)
+
+
+async def test_spy_backfill_once(tmp_path):
+    daemon, session, clock, _ = build(tmp_path)
+    restart = session.open_utc + timedelta(minutes=30)
+    await run_day(daemon, session, clock, until=restart)
+    daemon.ctx.cfg = SPY_CFG
+    for i in (1, 2):
+        again = Daemon(daemon.ctx, serve_dashboard=False)
+        t = restart + timedelta(minutes=i)
+        clock.set(t)
+        await again.step(t)
+    assert len(daemon.ctx.db._q("SELECT id FROM orders WHERE account=?", BENCHMARK_SPY)) == 1
 
 
 async def test_restart_does_not_redecide(tmp_path):
