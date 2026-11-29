@@ -40,8 +40,8 @@ function baseOptions(yFmt) {
     },
   };
 }
-// benchmarks share the neutral color: QQQ (first) dashed, any other (SPY) dotted
-const lineKind = (s) => (!isBench(s) ? "" : s === window.SERIES.find(isBench) ? "dash" : "dot");
+// benchmarks share the neutral color: the yardstick (QQQ) dashed, any other (SPY) dotted
+const lineKind = (s) => (!isBench(s) ? "" : s === window.BENCH ? "dash" : "dot");
 const DASH = { "": [], dash: [6, 4], dot: [2, 3] };
 const lineStyle = (s) => ({ key: s, label: nameOf(s), borderColor: colorOf(s), backgroundColor: colorOf(s), borderWidth: 2,
   pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2, pointHoverBorderColor: INK.surface,

@@ -8,7 +8,7 @@
 <h1 class="pagetitle">Bot Arena <span class="muted">paper money · click a bot for its trades</span></h1>
 
 {% set bots = rows | rejectattr("variant", "equalto", "benchmark") | list %}
-{% set bench = rows | selectattr("arm", "equalto", "benchmark-QQQ") | first %}{# models.BENCHMARK, the yardstick; literal: a running daemon serves new templates with old Python #}
+{% set bench = rows | selectattr("arm", "equalto", bench_id) | first %}
 <div class="headline" id="headline">
   {% if bots %}
   {% set lead = bots | sort(attribute="return_pct", reverse=true) | first %}

@@ -462,7 +462,7 @@ table:empty::before, .heatpair:empty::before, #decisions:empty::before, #stockma
   </header>
   <main>{% block body %}{% endblock %}</main>
 </div>
-<script>window.SERIES = {{ series | tojson }}; window.NAMES = {{ names | tojson }}; window.TIPS = {{ tips | tojson }};</script>
+<script>window.SERIES = {{ series | tojson }}; window.BENCH = {{ bench_id | tojson }}; window.NAMES = {{ names | tojson }}; window.TIPS = {{ tips | tojson }};</script>
 {% for js in scripts %}{# app.py SCRIPTS #}<script src="{{ static }}/{{ js }}.js?v={{ js_version }}"></script>
 {% endfor %}
 </body>

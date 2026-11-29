@@ -26,7 +26,7 @@ from stockbot.dashboard.glossary import BOARDS, COLUMN_GROUPS, LABELS, TIPS
 from stockbot.data.base import TF_DURATION, DataError, MarketData
 from stockbot.db import DB
 from stockbot.llm.budget import Budget
-from stockbot.models import Bar, Session
+from stockbot.models import BENCHMARK, Bar, Session
 
 HERE = Path(__file__).parent
 HOST = "127.0.0.1"
@@ -91,6 +91,7 @@ def create_app(db: DB, cfg: AppConfig, budget: Budget, data: MarketData | None =
         at = mirror_clock and mirror_clock()
         stamp = at and f"Mirror · as of {at.astimezone(ET):%H:%M ET, %b %d}"
         return tpl.TemplateResponse(request, name, {"tips": TIPS, "labels": LABELS, "series": series_order,
+                                                 "bench_id": BENCHMARK,  # the yardstick (vs, alpha, beta); other benchmarks are lines only
                                                  "arms": tab_order.get(db, arm_names), "names": names,
                                                  "scripts": SCRIPTS, "js_version": _js_version(), "root": root, "static": root + static,
                                                  "mirror": at, "mirror_stamp": stamp, **ctx})
