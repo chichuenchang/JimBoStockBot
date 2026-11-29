@@ -59,8 +59,6 @@ async def backfill(ctx: AppContext, account: str, symbol: str, start: datetime, 
         if bars:
             [order] = [o for o in db.pending_orders(symbol) if o["id"] == oid]
             ctx.broker.fill_order(order, bars[0], replayed=True)
-            st = db.load_account(account)
-            qty = st.positions[symbol].qty if symbol in st.positions else 0.0
-            for b in bars:
-                db.snapshot_equity(account, b.ts + MINUTE, st.cash + qty * b.close)
+            for b in bars:  # price passed in: last_close:SPY is the live monitor's, never ours
+                db.snapshot_equity(account, b.ts + MINUTE, ctx.broker.nav(account, {symbol: b.close}))
         db.kv_set(bought_key(account), start.isoformat())
