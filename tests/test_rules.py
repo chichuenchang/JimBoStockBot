@@ -91,6 +91,11 @@ def test_cooldown():
     assert check_entry(prop(), ctx(exited_today={"MSFT"}), S) == "cooldown"
 
 
+def test_order_pending():
+    assert check_entry(prop(), ctx(pending_buys=frozenset({"MSFT"})), S) == "order_pending"
+    assert check_entry(prop(), ctx(pending_buys=frozenset({"NVDA"})), S) is None
+
+
 def test_daily_loss_freeze():
     assert check_entry(prop(), ctx(day_pnl_frac=-0.03), S) == "daily_loss_freeze"
 
