@@ -70,7 +70,7 @@ def check_entry(p: Proposal, ctx: RuleContext, s: Settings) -> str | None:
     if p.symbol in ctx.pending_buys:
         return "order_pending"
     adding = p.symbol in ctx.positions
-    if not adding and len(ctx.positions) >= s.max_positions:
+    if not adding and len(ctx.positions.keys() | ctx.pending_buys) >= s.max_positions:
         return "max_positions"
     if ctx.entries_today >= s.max_entries_per_day:
         return "max_entries_per_day"
