@@ -86,6 +86,7 @@ def _rules(s: Settings, regime_gate: bool) -> str:
         f"- Reward:risk after slippage must be at least {s.min_rr}",
         f"- Stop distance must be at least {s.min_stop_atr} x ATR14 (1h)",
         "- No re-entry in a symbol on the day you exited it",
+        "- No second buy in a symbol while an earlier buy order is unfilled",
         f"- New entries frozen for the day once the account is down {s.daily_loss_freeze:.0%} today",
         (f"- No new entries while {s.benchmark_symbol} is below its 50-day average (see Market Regime)"
          if regime_gate else "- Market Regime is information only; no rule blocks entries on it"),
@@ -100,7 +101,8 @@ def _rules(s: Settings, regime_gate: bool) -> str:
 
 
 def render_state(variant: Variant, state: AccountState, prices: dict[str, float], nav: float,
-                 now: datetime, journal: JournalView | None, s: Settings, *, regime_gate: bool) -> str:
+                 now: datetime, journal: JournalView | None, s: Settings, *, regime_gate: bool,
+                 pending_buys: frozenset[str] = frozenset()) -> str:
     lines = [f"# CURRENT TIME\nIt is {_et(now)}.", "",
              f"# CURRENT AVAILABLE CAPITAL\n{state.cash:.2f}", "",
              f"# CURRENT NAV\n{nav:.2f}", "",
@@ -118,6 +120,8 @@ def render_state(variant: Variant, state: AccountState, prices: dict[str, float]
                           "invalidation_condition": p.exit_plan.invalidation},
             "notional_usd": round(px * p.qty, 2)}))
     if variant == "improved":
+        if pending_buys:  # not a position yet: unlisted, the model buys the symbol again
+            lines += ["", "# BUY ORDERS NOT FILLED YET", ", ".join(sorted(pending_buys))]
         lines += ["", "# YOUR JOURNAL", "## Recent decisions"]
         j = journal or JournalView([], [], None)
         lines += [f"- {x}" for x in j.summaries] or ["(none)"]

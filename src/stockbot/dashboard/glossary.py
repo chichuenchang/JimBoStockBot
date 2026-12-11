@@ -49,9 +49,10 @@ RULES = {
     "rr_below_min": "Too little to gain for the risk: distance to the target, divided by distance to the stop, "
                     "is under the minimum.",
     "stop_too_tight": "Stop too close to the price: the stock's normal hourly swing would hit it.",
-    "max_positions": "Already holding the most different stocks allowed at once.",
+    "max_positions": "Already holding, or waiting to buy, the most different stocks allowed at once.",
     "max_entries_per_day": "Already made the most buys allowed in one day.",
     "cooldown": "This stock was sold earlier today. No buying it back the same day.",
+    "order_pending": "An earlier buy of this stock has not filled yet. No second order on top of it.",
     "daily_loss_freeze": "The account lost too much today. No new buys until tomorrow.",
     "regime_risk_off": "The whole market is weak: QQQ is under its 50-day average. No new buys while that lasts.",
     "earnings_blackout": "The company reports earnings very soon and the price can jump either way. No new buys "

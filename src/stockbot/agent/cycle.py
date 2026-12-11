@@ -157,8 +157,9 @@ async def _llm_decision(ctx: AppContext, arm: ArmCfg, ex: _Exchange, report_text
     (agent/chart_tool.py). (decision, None) or (None, failure status); ex collects the
     exchange either way."""
     db, s = ctx.db, ctx.cfg.settings
-    journal = None
+    journal, pending = None, frozenset()
     if arm.variant == "improved":
+        pending = _pending_buys(db.orders_since(arm.name, et_midnight(now)))
         await reflect_new_trades(ctx, arm, now)
         notes = db.journal_recent(arm.name, "notes", 1)
         journal = JournalView(db.journal_recent(arm.name, "summary", 5),
@@ -169,7 +170,7 @@ async def _llm_decision(ctx: AppContext, arm: ArmCfg, ex: _Exchange, report_text
     images: tuple[bytes, ...] = ()  # chart PNGs, re-sent with every later step (stateless calls)
     system = system_prompt(arm.variant, s, search=web is not None, charts=pics is not None)
     user = build_user_prompt(report_text, render_state(arm.variant, state, prices, nav, now, journal, s,
-                                                         regime_gate=_regime_gated(s, arm)))
+                                                         regime_gate=_regime_gated(s, arm), pending_buys=pending))
     client = ctx.clients[arm.model]
 
     async def ask(prompt: str, purpose: str) -> str:
@@ -256,7 +257,13 @@ def _rule_context(ctx: AppContext, arm: ArmCfg, state: AccountState, nav: float,
         exited_today=db.sold_since(arm.name, midnight) | {o["symbol"] for o in today if o["side"] == "sell"},
         day_pnl_frac=nav / prev - 1 if prev else 0.0,
         atr_1h={k: v.get("atr14_1h") for k, v in feats.items()}, risk_off=risk_off,
-        blackout=_blackout(ctx, feats, now))
+        blackout=_blackout(ctx, feats, now),
+        pending_buys=_pending_buys(today))
+
+
+def _pending_buys(orders: list[dict]) -> frozenset[str]:
+    """Symbols with an unfilled buy among orders. One definition for the rule and the prompt."""
+    return frozenset(o["symbol"] for o in orders if o["side"] == "buy" and o["status"] == "pending")
 
 
 def _blackout(ctx: AppContext, feats: dict, now: datetime) -> frozenset[str]:

@@ -83,12 +83,24 @@ def test_max_positions_add_exempt():
     assert check_entry(prop(symbol="NVDA"), c, S) != "max_positions"
 
 
+def test_max_positions_counts_pending_buys():
+    c = ctx(positions={s: pos(s) for s in ("NVDA", "TSLA", "QQQ", "AMZN")}, pending_buys=frozenset({"PLTR"}))
+    assert check_entry(prop(), c, S) == "max_positions"
+    # a pending add is the same slot as its position
+    assert check_entry(prop(), replace(c, pending_buys=frozenset({"NVDA"})), S) is None
+
+
 def test_max_entries_per_day():
     assert check_entry(prop(), ctx(entries_today=3), S) == "max_entries_per_day"
 
 
 def test_cooldown():
     assert check_entry(prop(), ctx(exited_today={"MSFT"}), S) == "cooldown"
+
+
+def test_order_pending():
+    assert check_entry(prop(), ctx(pending_buys=frozenset({"MSFT"})), S) == "order_pending"
+    assert check_entry(prop(), ctx(pending_buys=frozenset({"NVDA"})), S) is None
 
 
 def test_daily_loss_freeze():

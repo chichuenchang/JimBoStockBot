@@ -39,6 +39,13 @@ def test_regime_rule_or_info_note():
     assert "No new entries while" not in free and "information only" in free
 
 
+def test_improved_lists_unfilled_buys():
+    def text(**kw):
+        return render_state("improved", STATE, PRICES, 9830.0, NOW, journal(), S, regime_gate=True, **kw)
+    assert "# BUY ORDERS NOT FILLED YET\nNVDA, TSLA" in text(pending_buys=frozenset({"TSLA", "NVDA"}))
+    assert "NOT FILLED YET" not in text()
+
+
 def test_report_comes_first():
     p = build_user_prompt("REPORT", "STATE")
     assert p.index("REPORT") < p.index("STATE")
