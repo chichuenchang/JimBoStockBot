@@ -31,7 +31,7 @@ class RuleContext:
     atr_1h: dict[str, float | None]
     risk_off: bool = False  # benchmark below its 50-day average
     blackout: frozenset[str] = frozenset()  # symbols with earnings too close to enter
-    pending: frozenset[str] = frozenset()  # symbols with a buy order not filled yet
+    pending_buys: frozenset[str] = frozenset()  # symbols with a buy order not filled yet
 
 
 def _eff_entry(p: Proposal, s: Settings) -> float:
@@ -67,7 +67,7 @@ def check_entry(p: Proposal, ctx: RuleContext, s: Settings) -> str | None:
     atr = ctx.atr_1h.get(p.symbol)
     if atr is not None and (p.entry_price - p.stop) < s.min_stop_atr * atr:
         return "stop_too_tight"
-    if p.symbol in ctx.pending:
+    if p.symbol in ctx.pending_buys:
         return "order_pending"
     adding = p.symbol in ctx.positions
     if not adding and len(ctx.positions) >= s.max_positions:

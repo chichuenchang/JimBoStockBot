@@ -257,7 +257,7 @@ def _rule_context(ctx: AppContext, arm: ArmCfg, state: AccountState, nav: float,
         day_pnl_frac=nav / prev - 1 if prev else 0.0,
         atr_1h={k: v.get("atr14_1h") for k, v in feats.items()}, risk_off=risk_off,
         blackout=_blackout(ctx, feats, now),
-        pending=frozenset(o["symbol"] for o in today if o["side"] == "buy" and o["status"] == "pending"))
+        pending_buys=frozenset(o["symbol"] for o in today if o["side"] == "buy" and o["status"] == "pending"))
 
 
 def _blackout(ctx: AppContext, feats: dict, now: datetime) -> frozenset[str]:
