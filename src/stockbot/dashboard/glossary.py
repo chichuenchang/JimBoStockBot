@@ -52,6 +52,7 @@ RULES = {
     "max_positions": "Already holding the most different stocks allowed at once.",
     "max_entries_per_day": "Already made the most buys allowed in one day.",
     "cooldown": "This stock was sold earlier today. No buying it back the same day.",
+    "order_pending": "An earlier buy of this stock has not filled yet. No second order on top of it.",
     "daily_loss_freeze": "The account lost too much today. No new buys until tomorrow.",
     "regime_risk_off": "The whole market is weak: QQQ is under its 50-day average. No new buys while that lasts.",
     "earnings_blackout": "The company reports earnings very soon and the price can jump either way. No new buys "
