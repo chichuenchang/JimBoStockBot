@@ -275,10 +275,11 @@ async def test_stop_exit_today_blocks_reentry(tmp_path):
 
 async def test_unfilled_buy_blocks_second_entry(tmp_path):
     # thin symbol, no bar yet: live GLD 2026-11-17 bought twice 5 min apart, double risk
-    ctx, _ = make_ctx(tmp_path, [buy()])
+    ctx, llm = make_ctx(tmp_path, [buy()])
     ctx.broker.submit_market("kimi-improved", "MSFT", "buy", 10, ExitPlan(95, 110, "x"), "entry",
                              SLOT - timedelta(minutes=5))
     r = await run_cycle(ctx, ARMS["kimi-improved"], SLOT, "scheduled")
+    assert "# BUY ORDERS NOT FILLED YET\nMSFT" in llm.calls[0][1]
     assert r.orders == 0 and len(ctx.db.pending_orders("MSFT")) == 1
     [row] = ctx.db._q("SELECT rule FROM rejections")
     assert row["rule"] == "order_pending"
